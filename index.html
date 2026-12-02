@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Todos</h1>
+      <p id="count"></p>
+    </header>
+    <input id="add" class="add" type="text" placeholder="Add a todo and press Enter" autocomplete="off" autofocus aria-label="Add a todo">
+    <ul id="list"></ul>
+    <p id="empty" class="empty" hidden>Nothing to do. Type above to add your first todo.</p>
+
+    <details id="finished" class="finished-box" hidden>
+      <summary id="finished-title">Finished</summary>
+      <ul id="done-list"></ul>
+      <button id="clear" class="clear">Delete all finished</button>
+    </details>
+  </main>
+
+  <script>
+    const KEY = "todos";
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+    const save = (t) => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch {} };
+    let todos = load();
+
+    const $ = id => document.getElementById(id);
+    const list = $("list"), doneList = $("done-list"), input = $("add");
+
+    function button(cls, label, onclick) {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.textContent = label;
+      b.onclick = onclick;
+      return b;
+    }
+
+    function render() {
+      // Open todos: highlighted ones are pinned to the top
+      const open = todos.filter(t => !t.done).sort((a, b) => Number(b.hl) - Number(a.hl));
+      list.innerHTML = "";
+      $("empty").hidden = open.length > 0;
+      const pinned = open.filter(t => t.hl).length;
+      $("count").textContent = open.length + " open" + (pinned ? ", " + pinned + " highlighted" : "");
+      open.forEach(t => {
+        const li = document.createElement("li");
+        if (t.hl) li.className = "hl";
+
+        const check = button("check", "", () => { t.done = true; save(todos); render(); });
+        check.title = "Finish";
+        check.setAttribute("aria-label", "Finish: " + t.text);
+
+        const text = document.createElement("span");
+        text.className = "text";
+        text.textContent = t.text;
+
+        const mark = button("tool mark-btn", t.hl ? "Unhighlight" : "Highlight", () => { t.hl = !t.hl; save(todos); render(); });
+
+        li.append(check, text, mark);
+        list.append(li);
+      });
+
+      // Finished todos
+      const done = todos.filter(t => t.done);
+      $("finished").hidden = done.length === 0;
+      $("finished-title").textContent = "Finished (" + done.length + ")";
+      doneList.innerHTML = "";
+      done.forEach(t => {
+        const li = document.createElement("li");
+        li.className = "finished";
+
+        const text = document.createElement("span");
+        text.className = "text";
+        text.textContent = t.text;
+
+        li.append(
+          text,
+          button("tool restore", "Restore", () => { t.done = false; save(todos); render(); }),
+          button("tool del", "Delete", () => { todos = todos.filter(x => x !== t); save(todos); render(); })
+        );
+        doneList.append(li);
+      });
+    }
+
+    input.addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      const value = input.value.trim();
+      if (!value) return;
+      todos.unshift({ id: Date.now(), text: value, hl: false, done: false });
+      save(todos);
+      input.value = "";
+      render();
+    });
+
+    $("clear").onclick = () => { todos = todos.filter(t => !t.done); save(todos); render(); };
+
+    render();
+  </script>
+</body>
+</html>
